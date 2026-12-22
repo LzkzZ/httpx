@@ -1,0 +1,43 @@
+version: 1
+mode: enforce
+run: sequential
+
+locals:
+  independent_human:
+    count: 1
+    from: [humans, "!pr/authors"]
+
+rules:
+  - purpose: "Small documentation updates can be approved quickly."
+    paths: ["docs/**", "*.md"]
+    verdict:
+      code-approval: approves
+      seats: 1
+
+  - purpose: "Default code changes require two humans unless code review passes on a small diff."
+    paths: ["**", "!docs/**", "!*.md", "!.code-approval/**"]
+    verdict:
+      code-approval: comments
+      seats: 2
+    override:
+      - if: "code-approval/code_review = pass AND pr/diff_lines <= 100"
+        purpose: "Fast-track clean, small PRs"
+        verdict:
+          code-approval: approves
+          seats: 1
+
+  - purpose: "Authentication and transport changes require an independent human reviewer."
+    paths: ["httpx/_auth.py", "httpx/_transports/**"]
+    advisory:
+      - "code-approval/code_review"
+    verdict:
+      code-approval: comments
+      seats:
+        - "@independent_human"
+
+  - purpose: "Approval policy changes require an independent human reviewer."
+    paths: [".code-approval/**"]
+    verdict:
+      code-approval: comments
+      seats:
+        - "@independent_human"
